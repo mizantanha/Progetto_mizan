@@ -10,17 +10,18 @@ import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 public class Server_archivio {
     public static void main(String[] args) throws IOException {
       
         ServerSocket ss = new ServerSocket(3000);
-        System.out.println("server (Tappa 3) in ascolto..\n");
+        System.out.println("server (Tappa 4) in ascolto..\n");
         
 
      while (true) {
             try {
-                 Socket s = ss.accept();
+                  Socket s = ss.accept();
                 System.out.println("Client connesso!");
                 BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
                 PrintWriter out = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8), true);
@@ -49,20 +50,20 @@ public class Server_archivio {
                             out.println();
                         } else if (!nomeRichiesto.isEmpty() && !nomeRichiesto.contains(" ") && !nomeRichiesto.contains("/") && !nomeRichiesto.contains("\\") && !nomeRichiesto.contains("..")) {
                             File fileTrovato = null;
-                            String mimeType = "";
+                            String tipoMime = "";
 
                             if (nomeRichiesto.contains(".")) {
                                 if (nomeRichiesto.endsWith(".txt") && nomeRichiesto.length() > 4) {
-                                    mimeType = "text/plain";
+                                    tipoMime = "text/plain";
                                 } else if (nomeRichiesto.endsWith(".md") && nomeRichiesto.length() > 3) {
-                                    mimeType = "text/markdown";
+                                    tipoMime = "text/markdown";
                                 } else if (nomeRichiesto.endsWith(".csv") && nomeRichiesto.length() > 4) {
-                                    mimeType = "text/csv";
+                                    tipoMime = "text/csv";
                                 } else if (nomeRichiesto.endsWith(".html") && nomeRichiesto.length() > 5) {
-                                    mimeType = "text/html";
+                                    tipoMime = "text/html";
                                 }
 
-                                if (mimeType.isEmpty()) {
+                                if (tipoMime.isEmpty()) {
                                     out.println("ERR SYNTAX");
                                     out.println();
                                 } else {
@@ -75,7 +76,6 @@ public class Server_archivio {
                                     }
                                 }
                             } else {
-                                // Ricerca automatica per estensione in ordine di priorità
                                 File fTxt = new File("documenti", nomeRichiesto + ".txt");
                                 File fMd = new File("documenti", nomeRichiesto + ".md");
                                 File fCsv = new File("documenti", nomeRichiesto + ".csv");
@@ -83,16 +83,16 @@ public class Server_archivio {
 
                                 if (fTxt.exists() && fTxt.isFile()) {
                                     fileTrovato = fTxt;
-                                    mimeType = "text/plain";
+                                    tipoMime = "text/plain";
                                 } else if (fMd.exists() && fMd.isFile()) {
                                     fileTrovato = fMd;
-                                    mimeType = "text/markdown";
+                                    tipoMime = "text/markdown";
                                 } else if (fCsv.exists() && fCsv.isFile()) {
                                     fileTrovato = fCsv;
-                                    mimeType = "text/csv";
+                                    tipoMime = "text/csv";
                                 } else if (fHtml.exists() && fHtml.isFile()) {
                                     fileTrovato = fHtml;
-                                    mimeType = "text/html";
+                                    tipoMime = "text/html";
                                 } else {
                                     out.println("ERR NOTFOUND");
                                     out.println();
@@ -101,18 +101,16 @@ public class Server_archivio {
 
                             if (fileTrovato != null) {
                                 try {
-                                    BufferedReader leggiFile = new BufferedReader(new InputStreamReader(new FileInputStream(fileTrovato), StandardCharsets.UTF_8));
+                                    // Legge l'intero file in memoria prima di inviare lo stato
+                                    byte[] dati = Files.readAllBytes(fileTrovato.toPath());
+                                    String contenuto = new String(dati, StandardCharsets.UTF_8);
+
                                     out.println("OK FILE");
-                                    out.println("Content-Type: " + mimeType + "; charset=utf-8");
-                                    out.println("Content-Disposition: inline; filename=\"" + fileTrovato.getName() + "\"");
+                                    out.println("Content-Type: " + tipoMime);
+                                    out.println("Content-Length: " + dati.length);
                                     out.println();
-
-                                    String riga;
-                                    while ((riga = leggiFile.readLine()) != null) {
-                                        out.println(riga);
-                                    }
-
-                                    leggiFile.close();
+                                    out.print(contenuto);
+                                    out.flush(); // Obbligatorio dopo print()!
                                 } catch (IOException e) {
                                     out.println("ERR READ");
                                     out.println();

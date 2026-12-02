@@ -16,7 +16,7 @@ public class Server_archivio {
     public static void main(String[] args) throws IOException {
       
         ServerSocket ss = new ServerSocket(3000);
-        System.out.println("server (Tappa 4) in ascolto..\n");
+        System.out.println("server (Tappa 5) in ascolto..\n");
         
 
      while (true) {
@@ -32,8 +32,7 @@ public class Server_archivio {
                     String pulita = richiesta.trim();
 
                     if (pulita.isEmpty()) {
-                        out.println("ERR SYNTAX");
-                        out.println();
+                        inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Richiesta vuota.");
                     } else {
                         int primoSpazio = pulita.indexOf(" ");
                         String nomeRichiesto = "";
@@ -46,33 +45,30 @@ public class Server_archivio {
                         }
 
                         if (!comando.equals("LEGGI")) {
-                            out.println("ERR UNKNOWNCMD");
-                            out.println();
+                            inviaRisposta(out, 501, "Not Implemented", "text/plain; charset=utf-8", "Comando \"" + comando + "\" non supportato.");
                         } else if (!nomeRichiesto.isEmpty() && !nomeRichiesto.contains(" ") && !nomeRichiesto.contains("/") && !nomeRichiesto.contains("\\") && !nomeRichiesto.contains("..")) {
                             File fileTrovato = null;
                             String tipoMime = "";
 
                             if (nomeRichiesto.contains(".")) {
                                 if (nomeRichiesto.endsWith(".txt") && nomeRichiesto.length() > 4) {
-                                    tipoMime = "text/plain";
+                                    tipoMime = "text/plain; charset=utf-8";
                                 } else if (nomeRichiesto.endsWith(".md") && nomeRichiesto.length() > 3) {
-                                    tipoMime = "text/markdown";
+                                    tipoMime = "text/markdown; charset=utf-8";
                                 } else if (nomeRichiesto.endsWith(".csv") && nomeRichiesto.length() > 4) {
-                                    tipoMime = "text/csv";
+                                    tipoMime = "text/csv; charset=utf-8";
                                 } else if (nomeRichiesto.endsWith(".html") && nomeRichiesto.length() > 5) {
-                                    tipoMime = "text/html";
+                                    tipoMime = "text/html; charset=utf-8";
                                 }
 
                                 if (tipoMime.isEmpty()) {
-                                    out.println("ERR SYNTAX");
-                                    out.println();
+                                    inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Nome file o estensione non validi.");
                                 } else {
                                     File f = new File("documenti", nomeRichiesto);
                                     if (f.exists() && f.isFile()) {
                                         fileTrovato = f;
                                     } else {
-                                        out.println("ERR NOTFOUND");
-                                        out.println();
+                                        inviaRisposta(out, 404, "Not Found", "text/plain; charset=utf-8", "Il file \"" + nomeRichiesto + "\" non esiste.");
                                     }
                                 }
                             } else {
@@ -83,42 +79,32 @@ public class Server_archivio {
 
                                 if (fTxt.exists() && fTxt.isFile()) {
                                     fileTrovato = fTxt;
-                                    tipoMime = "text/plain";
+                                    tipoMime = "text/plain; charset=utf-8";
                                 } else if (fMd.exists() && fMd.isFile()) {
                                     fileTrovato = fMd;
-                                    tipoMime = "text/markdown";
+                                    tipoMime = "text/markdown; charset=utf-8";
                                 } else if (fCsv.exists() && fCsv.isFile()) {
                                     fileTrovato = fCsv;
-                                    tipoMime = "text/csv";
+                                    tipoMime = "text/csv; charset=utf-8";
                                 } else if (fHtml.exists() && fHtml.isFile()) {
                                     fileTrovato = fHtml;
-                                    tipoMime = "text/html";
+                                    tipoMime = "text/html; charset=utf-8";
                                 } else {
-                                    out.println("ERR NOTFOUND");
-                                    out.println();
+                                    inviaRisposta(out, 404, "Not Found", "text/plain; charset=utf-8", "Il file \"" + nomeRichiesto + "\" non esiste.");
                                 }
                             }
 
                             if (fileTrovato != null) {
                                 try {
-                                    // Legge l'intero file in memoria prima di inviare lo stato
                                     byte[] dati = Files.readAllBytes(fileTrovato.toPath());
                                     String contenuto = new String(dati, StandardCharsets.UTF_8);
-
-                                    out.println("OK FILE");
-                                    out.println("Content-Type: " + tipoMime);
-                                    out.println("Content-Length: " + dati.length);
-                                    out.println();
-                                    out.print(contenuto);
-                                    out.flush(); // Obbligatorio dopo print()!
+                                    inviaRisposta(out, 200, "OK", tipoMime, contenuto);
                                 } catch (IOException e) {
-                                    out.println("ERR READ");
-                                    out.println();
+                                    inviaRisposta(out, 500, "Internal Server Error", "text/plain; charset=utf-8", "Errore durante la lettura del file.");
                                 }
                             }
                         } else {
-                            out.println("ERR SYNTAX");
-                            out.println();
+                            inviaRisposta(out, 400, "Bad Request", "text/plain; charset=utf-8", "Sintassi della richiesta non valida.");
                         }
                     }
                 }
@@ -128,6 +114,17 @@ public class Server_archivio {
                 System.out.println("Errore su una connessione: " + e.getMessage());
             }
         }
+    }
+
+
+    private static void inviaRisposta(PrintWriter out, int codice, String frase, String tipoMime, String contenuto) {
+        byte[] bytes = contenuto.getBytes(StandardCharsets.UTF_8);
+        out.println(codice + " " + frase);
+        out.println("Content-Type: " + tipoMime);
+        out.println("Content-Length: " + bytes.length);
+        out.println();
+        out.print(contenuto);
+        out.flush();
     }
 }
 
